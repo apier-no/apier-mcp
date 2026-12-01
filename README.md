@@ -6,7 +6,7 @@
 
 [Apier](https://apier.no) gives AI agents machine-verifiable Norwegian company authority. For a 9-digit organisasjonsnummer it returns company verification (registration status, bankruptcy and liquidation flags, VAT registration, registered roles such as daglig leder and the board) and the company's signing authority, signaturrett and prokura, as Brønnøysundregistrene (Brreg) hold it in Enhetsregisteret and Fullmakttjenesten. Each answer carries its source and retrieval time, and you can ask for a signed receipt. It is used in KYB flows where an agent onboards, pays or contracts with a Norwegian company.
 
-Apier runs a hosted [MCP](https://modelcontextprotocol.io) (Model Context Protocol) server at `https://www.apier.no/api/mcp`, listed as `no.apier/mcp` in the official MCP registry. This repository is `@apier-no/mcp`, the npm proxy that connects stdio-only MCP clients to that hosted server. No tool logic runs locally.
+Apier runs a hosted [MCP](https://modelcontextprotocol.io) (Model Context Protocol) server at `https://www.apier.no/api/mcp`, listed as `no.apier/mcp` in the official MCP registry. This repository is `@apier-no/mcp`, the npm proxy that connects stdio-only MCP clients to that hosted server. No tool logic runs locally. The registry metadata for `no.apier/mcp` is maintained upstream, next to the hosted server, so this repository carries no registry manifest.
 
 ## Try it in 30 seconds (no key)
 
@@ -58,7 +58,7 @@ Production receipts are detached JWS signatures that verify against `https://www
 
 ## Tools
 
-The hosted server publishes its tool list, with each tool's full description and `required_scope`, at the keyless discovery endpoint `GET https://www.apier.no/api/mcp` and through `tools/list`. That endpoint is the source of truth. On 2026-11-25 it listed the 22 tools below.
+The hosted server publishes its tool list, with each tool's full description and `required_scope`, at the keyless discovery endpoint `GET https://www.apier.no/api/mcp` and through `tools/list`. The live tool list at https://www.apier.no/api/mcp is authoritative; new tools may appear before this README is updated. On 2026-12-01 `tools/list` returned the 24 tools below.
 
 The first three groups follow the product areas on apier.no. What each tool costs is returned by `get_pricing` and shown on the [pricing page](https://www.apier.no/pricing).
 
@@ -80,6 +80,7 @@ The first three groups follow the product areas on apier.no. What each tool cost
 | Tool | Scope | What it returns |
 |---|---|---|
 | `get_company_evidence_pack` | `read:brreg` | One signed JSON record of what Apier observed about the company: the check bundle, archived changes, your receipts and anchor proofs. A record, not a verdict. |
+| `check_receipt` | `read:receipts` (keyless) | Seven separate findings for an Apier receipt: signature, signing key, environment, log inclusion, anchor, format version and recorded result. There is no overall verdict. |
 
 ### More tools
 
@@ -103,29 +104,29 @@ The first three groups follow the product areas on apier.no. What each tool cost
 | `redeem_issuance_token` | `read:onboarding` (keyless) | Exchanges a one-time token minted by the account owner for the agent's own API key. |
 | `search` | `read:brreg` | The `search` tool that OpenAI's connector specification names. Same data as `search_companies`. |
 | `fetch` | `read:brreg` | The `fetch` tool that OpenAI's connector specification names. Returns the check bundle for a search result. |
+| `list_sandbox_scenarios` | `read:brreg` | The sandbox scenarios for the mandate check (`POST /v1/mandate/verify`), each with the result the endpoint returns for it. |
 
-Tools marked keyless can be called without an API key. All other tool calls need a key with the listed scope.
+Tools marked keyless can be called without an API key. `redeem_issuance_token` needs no key either, but it takes the one-time issuance token as an argument. All other tool calls need a key with the listed scope, or a sandbox bearer where the tool has a sandbox mirror (see [Sandbox with a self-invented bearer](#sandbox-with-a-self-invented-bearer)).
+
+One more tool, `submit_vat_return`, is hidden: `tools/list` does not return it. It is a sandbox-only simulation and sends nothing to the government.
 
 ## Connect
 
-### Hosted endpoint (streamable HTTP)
+### Hosted endpoint (Streamable HTTP)
 
-Clients that speak remote MCP connect directly, with no install:
+Clients that speak remote MCP connect directly, with no install. The URL alone is a working config:
 
-```text
-https://www.apier.no/api/mcp
+```json
+{
+  "mcpServers": {
+    "apier": { "url": "https://www.apier.no/api/mcp" }
+  }
+}
 ```
 
-Discovery is keyless: `initialize` and `tools/list` work without credentials. Send an API key as an `Authorization` bearer header for protected tool calls. https://www.apier.no/docs/authentication explains how to get a key.
+Discovery is keyless: `initialize` and `tools/list` work without credentials, and so do the keyless tools. Every other tool call needs an Apier API key (the sandbox bearer described below works for the tools that have a sandbox mirror). The hosted endpoint takes it as an `Authorization: Bearer` header; the npx proxy below reads it from `APIER_API_KEY` and sends the same header. https://www.apier.no/docs/authentication explains how to get a key.
 
-**Claude Code:**
-
-```bash
-claude mcp add --scope user --transport http apier https://www.apier.no/api/mcp \
-  --header "Authorization: Bearer apr_free_<your_key_here>"
-```
-
-**Clients that read a JSON config with an HTTP server entry:**
+**With a key** (some clients, Claude Code among them, also want the `"type": "http"` line):
 
 ```json
 {
@@ -137,6 +138,13 @@ claude mcp add --scope user --transport http apier https://www.apier.no/api/mcp 
     }
   }
 }
+```
+
+**Claude Code:**
+
+```bash
+claude mcp add --scope user --transport http apier https://www.apier.no/api/mcp \
+  --header "Authorization: Bearer apr_free_<your_key_here>"
 ```
 
 ### npx stdio proxy (`@apier-no/mcp`)
@@ -203,6 +211,8 @@ The proxy forwards whatever bearer you give it and never inspects the key's shap
 
 - **Direct HTTP to the sandbox mirror** under `/api/v1/sandbox/` on apier.no. It expects a self-invented bearer, `apier_sandbox_test_<suffix>` (any suffix of 1–64 characters from `A-Za-z0-9_-`). The server recognises the prefix and answers with fixtures. There is no signup and no key store behind it.
 - **The same sandbox bearer on the hosted MCP endpoint.** Send `Authorization: Bearer apier_sandbox_test_<suffix>` and the fixture-backed company tools are routed to the sandbox mirror, with `_meta.is_sandbox: true` on every result. Because this proxy forwards the bearer unchanged, setting `APIER_API_KEY` to such a value lets a stdio client rehearse those tools against fixtures.
+
+Under a sandbox bearer the hosted endpoint routes these tools to fixtures: `get_company_summary`, `get_company_context`, `get_company_obligations`, `get_company_deadlines`, `get_company_verification`, `get_company_authority`, `get_company_accounts`, `get_company_evidence_pack`, `get_company_history`, `explain_compliance_error` and `list_sandbox_scenarios`. Six keyed tools have no sandbox mirror and answer `SANDBOX_TOOL_UNAVAILABLE`: `get_company_profile`, `search_companies`, `search`, `fetch`, `list_changes` and `get_credit_balance`. The other keyless tools run their normal keyless path, except `redeem_issuance_token`, which also answers `SANDBOX_TOOL_UNAVAILABLE`.
 
 List the sandbox test data (no auth):
 
