@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-01
+
 ### Added
 - CI: a `PR notify` workflow sends one ntfy push when a non-Dependabot PR is opened, reopened or marked ready for review (test it with workflow_dispatch), and the Gitleaks scan now runs the open-source gitleaks CLI 8.30.1 (pinned, sha256-verified) instead of `gitleaks/gitleaks-action`, which needs a paid licence for organization-owned repositories and failed on every run after the move to `apier-no`.
 - `mcpName: "no.apier/mcp"` in `package.json`, so the MCP registry can verify this npm package against the `no.apier/mcp` server entry and list it under `packages` (K14, CS9 #39).
@@ -14,10 +16,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The tarball audit fails closed: it passes only when `grep` exits 1 with no output, fails naming only the offending file paths on a match, and fails with "tarball audit could not run" on any other exit code (previously a `grep` error such as a missing scan directory made the step print "OK — tarball clean"). `.gitleaksignore` records the one historical `curl-auth-header` hit at `26a60478`, a self-invented `apier_sandbox_test_` README example, so the weekly full-history Gitleaks scan stays green now that the default ruleset is extended (K14, CS9).
 
 ### Changed
+- README tool table synced with the live `tools/list` read on 2026-12-01: 24 tools, adding `check_receipt` and `list_sandbox_scenarios`. The README now says the live list at https://www.apier.no/api/mcp is authoritative, names the hidden `submit_vat_return` (a sandbox-only simulation that `tools/list` does not return), and lists which tools a sandbox bearer routes to fixtures and which answer `SANDBOX_TOOL_UNAVAILABLE`.
+- README "Connect" opens with the URL-only Streamable HTTP config (`{"url":"https://www.apier.no/api/mcp"}`); the npx proxy comes second. Authentication is described in one place: an Apier API key, sent as an `Authorization` bearer header or set as `APIER_API_KEY` for the proxy.
+- The `package.json` description names company verification, signing authority and evidence packs.
+- Dependencies at this release, after the Dependabot bumps merged since 1.2.1: `mcp-remote` 0.17.1 (exact pin), `@types/node` ^26.6.11 (dev) and `vitest` ^5.1.2 (dev).
 - README rebuilt around the current positioning (machine-verifiable Norwegian company authority): a keyless sandbox call for org 999999999 leads, the tool table is re-synced with the live `tools/list` of 2026-11-25 (22 tools, grouped Verify / Authority / Proof / More tools), and a "When not to use Apier" section is added. The `package.json` and `.registry/server.json` descriptions no longer mention Altinn 3 or fullmakt, which were withdrawn on 2026-10-21, and repository links point at `apier-no/apier-mcp`.
 - README, CLI help, the four `examples/` configs and `.registry/server.json` now show the key shape Apier actually issues, `apr_<tier>_…` (`apr_free_`, `apr_starter_`, `apr_pro_`, `apr_ent_`), in place of `apier_live_` / `apier_test_`, which were never issued (CS9 #9).
-- README "Try without a key" opens with the requirement that starting the proxy needs `APIER_API_KEY`, describes the `/api/v1/sandbox/` mirror as a self-invented-bearer surface rather than "zero-auth" (the truly zero-auth mirror is `/api/v1/sandbox/public/` for org 999999999), and explains the sandbox-bearer path through the hosted MCP endpoint, where the nine fixture-backed company tools route to the sandbox with `_meta.is_sandbox: true` (CS9 #10, #26). `package.json`'s description carries the same correction, and `homepage` is the canonical `https://www.apier.no`.
+- README "Try without a key" opens with the requirement that starting the proxy needs `APIER_API_KEY`, describes the `/api/v1/sandbox/` mirror as a self-invented-bearer surface rather than "zero-auth" (the truly zero-auth mirror is `/api/v1/sandbox/public/` for org 999999999), and explains the sandbox-bearer path through the hosted MCP endpoint, where the eleven fixture-backed tools route to the sandbox with `_meta.is_sandbox: true` (CS9 #10, #26). `package.json`'s description carries the same correction, and `homepage` is the canonical `https://www.apier.no`.
 - README tool table re-synced with the live `tools/list` of 2026-10-10 (CS9 #5).
+
+### Removed
+- `.registry/server.json` and the CI step that checked it. The registry entry `no.apier/mcp` has one manifest, maintained upstream next to the hosted server. The copy in this repository was never published, carried the npm version (1.2.1) where the registry entry uses the hosted server's calendar version, and marked the `Authorization` header as required although discovery and the keyless tools need no key.
 
 ### Fixed
 - README no longer claims `apier_test_` is "a production test-mode key that requires signup"; no key of that shape exists.
