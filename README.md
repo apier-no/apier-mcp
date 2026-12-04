@@ -149,11 +149,69 @@ claude mcp add --scope user --transport http apier https://www.apier.no/api/mcp 
   --header "Authorization: Bearer apr_free_<your_key_here>"
 ```
 
+Run `claude mcp list`, or `/mcp` inside a session, to check that `apier` is connected. Keep the key at user scope; a project-scoped `.mcp.json` is meant to be committed.
+
+**Cursor** (recent builds; global `~/.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "apier": {
+      "url": "https://www.apier.no/api/mcp",
+      "headers": { "Authorization": "Bearer ${env:APIER_API_KEY}" }
+    }
+  }
+}
+```
+
+Cursor fills `${env:APIER_API_KEY}` from your environment, so the file holds no key. Leave out `headers` to connect without a key. An older Cursor build that does not accept a `url` entry uses the npx proxy below.
+
+**VS Code** (`.vscode/mcp.json`):
+
+```json
+{
+  "inputs": [
+    {
+      "type": "promptString",
+      "id": "apier-api-key",
+      "description": "Apier API key",
+      "password": true
+    }
+  ],
+  "servers": {
+    "apier": {
+      "type": "http",
+      "url": "https://www.apier.no/api/mcp",
+      "headers": { "Authorization": "Bearer ${input:apier-api-key}" }
+    }
+  }
+}
+```
+
+VS Code asks for the key once and stores it, so the file holds only the reference.
+
+**Windsurf** (Cascade's MCP menu, **Open MCP config file**, which opens `mcp_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "apier": {
+      "serverUrl": "https://www.apier.no/api/mcp",
+      "headers": { "Authorization": "Bearer ${env:APIER_API_KEY}" }
+    }
+  }
+}
+```
+
+Windsurf expands `${env:APIER_API_KEY}` in `headers`, so the file holds no key. Leave out `headers` to connect without a key. Press refresh in the MCP panel after saving. Windsurf's format is in its [MCP docs](https://docs.windsurf.com/plugins/cascade/mcp).
+
+**Claude Desktop** launches the npx proxy below. To connect Claude.ai with OAuth sign-in instead of a key, see [Authentication](#authentication).
+
 ### npx stdio proxy (`@apier-no/mcp`)
 
 For stdio-only clients, this package wraps [`mcp-remote`](https://github.com/punkpeye/mcp-remote). It reads `APIER_API_KEY` from your environment, removes it from the spawned child's environment, redacts it from stderr, and hands the bearer value over out-of-band so it never appears on the child's command line. Starting the proxy requires `APIER_API_KEY`.
 
-**Claude Desktop / Cursor** (`claude_desktop_config.json` / `~/.cursor/mcp.json`):
+**Claude Desktop / older Cursor builds** (Claude Desktop: Settings → Developer → Edit Config opens `claude_desktop_config.json`; Cursor: `~/.cursor/mcp.json`):
 
 ```json
 {
@@ -197,7 +255,23 @@ For stdio-only clients, this package wraps [`mcp-remote`](https://github.com/pun
 }
 ```
 
-Config files for each client are in [`examples/`](./examples).
+**Windsurf** (`mcp_config.json`, if you prefer stdio):
+
+```json
+{
+  "mcpServers": {
+    "apier": {
+      "command": "npx",
+      "args": ["-y", "@apier-no/mcp"],
+      "env": { "APIER_API_KEY": "apr_<tier>_<your_key_here>" }
+    }
+  }
+}
+```
+
+On Windows, if a client reports `spawn npx ENOENT`, set `"command": "cmd"` and `"args": ["/c", "npx", "-y", "@apier-no/mcp"]`, with the same `env`.
+
+Config files for Claude Desktop, Cursor, VS Code and Zed are in [`examples/`](./examples).
 
 ### Configuration
 
@@ -206,6 +280,30 @@ Config files for each client are in [`examples/`](./examples).
 | `APIER_API_KEY` | yes | none |
 | `--endpoint <url>` | no | `https://www.apier.no/api/mcp` |
 | `MCP_REMOTE_CONFIG_DIR` | no | `~/.mcp-auth` |
+
+## Authentication
+
+There are three ways to call the tools. The handshake and `tools/list` never need a credential.
+
+### Keyless
+
+With no credential at all you can call these 8 tools: `get_public_obligations`, `get_public_deadlines`, `explain_compliance_error`, `get_exchange_rate`, `get_altinn_migration_guidance`, `get_pricing`, `check_receipt` and `redeem_issuance_token`. The last one takes the one-time issuance token as an argument instead of a key. A credential you do send is still checked, so an invalid key fails on these tools too. Keyless calls are limited to 100 an hour per IP address.
+
+### Sandbox bearer
+
+Send `Authorization: Bearer apier_sandbox_test_<random suffix>`. Pick one random suffix (1 to 64 characters from `A-Za-z0-9_-`) and keep it for the whole session. There is no signup. The company tools with a sandbox mirror answer from synthetic fixtures marked `_meta.is_sandbox: true`, never from a government register, and sandbox calls are free. [Sandbox with a self-invented bearer](#sandbox-with-a-self-invented-bearer) lists which tools answer and which fixture companies to use.
+
+### Production
+
+Use an Apier API key as a bearer, `Authorization: Bearer apr_<tier>_<your_key_here>`. Keys start with `apr_free_`, `apr_starter_`, `apr_pro_` or `apr_ent_`; [sign up](https://www.apier.no/sign-up) and create one in the dashboard. The key is shown once. The config blocks under [Connect](#connect) show where each client puts it.
+
+Claude.ai and ChatGPT sign in with OAuth 2.1 instead, so no key is pasted. Add `https://www.apier.no/api/mcp` as a custom connector (Claude.ai) or custom MCP server (ChatGPT), choose OAuth, sign in on apier.no and click **Allow**. The client registers itself. Allowing the connection creates a key named `MCP OAuth connection` on your account with read-only scopes, and that key needs credit before its first metered call. [Connect Apier to Claude](https://www.apier.no/guides/connect-apier-to-claude) walks through the Claude.ai screens, and the [MCP docs](https://www.apier.no/docs/mcp) cover ChatGPT.
+
+## Pricing
+
+Discovery is free, and so are `search_companies`, `search` and the keyless tools. The company-data tools are metered from a prepaid balance: each successful call is debited, and a call the balance cannot cover is refused with `INSUFFICIENT_CREDITS` and a `top_up_url`. Sandbox calls are never debited.
+
+The live price list is the `get_pricing` tool (keyless) and https://www.apier.no/pricing. The same list as JSON, `GET https://www.apier.no/api/v1/pricing`, also names every tool that is never charged.
 
 ## Sandbox with a self-invented bearer
 
@@ -273,6 +371,8 @@ Full threat model and disclosure policy: [SECURITY.md](./SECURITY.md).
 - Docs: https://www.apier.no/docs
 - MCP docs: https://www.apier.no/docs/mcp
 - Pricing: https://www.apier.no/pricing
+- Terms of Service: https://www.apier.no/terms
+- Privacy policy: https://www.apier.no/privacy
 - Examples in curl, TypeScript, Python and Go: https://github.com/apier-no/apier-quickstart
 - Glama listing: https://glama.ai/mcp/servers/apier-no/apier-mcp
 
