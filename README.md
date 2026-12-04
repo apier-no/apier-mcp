@@ -4,6 +4,7 @@
 [![npm](https://img.shields.io/npm/v/@apier-no/mcp)](https://www.npmjs.com/package/@apier-no/mcp)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Glama](https://glama.ai/mcp/servers/apier-no/apier-mcp/badges/score.svg)](https://glama.ai/mcp/servers/apier-no/apier-mcp)
+[![MCP status](https://mcpi.app/servers/apier/badge.svg)](https://mcpi.app/servers/apier)
 
 [Apier](https://apier.no) gives AI agents machine-verifiable Norwegian company authority. For a 9-digit organisasjonsnummer it returns company verification (registration status, bankruptcy and liquidation flags, VAT registration, registered roles such as daglig leder and the board) and the company's signing authority, signaturrett and prokura, as Brønnøysundregistrene (Brreg) hold it in Enhetsregisteret and Fullmakttjenesten. Each answer carries its source and retrieval time, and you can ask for a signed receipt. It is used in KYB flows where an agent onboards, pays or contracts with a Norwegian company.
 
