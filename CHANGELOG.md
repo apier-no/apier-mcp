@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-08
+
+### Changed
+- `mcp-remote` 0.17.1 → 0.17.4 (exact pin) (#81).
+- README: Windsurf config example, the two authentication paths, and links to pricing and the Terms (#79); Glama badge and listing link (#77); mcpi.app status badge (#78).
+
+### Fixed
+- `LICENSE` names Grov Digital (org.nr. 833 397 982) as copyright holder, matching `package.json`'s author, instead of PowerLaunch AS (#80).
+- The release workflow's tarball secret scan now matches CI's: it also blocks `apr_[a-z]+_…` keys and `apr_issue_…` tokens, lists only offending file paths instead of echoing matched lines to the public job log, and fails closed when `grep` cannot run (previously a `grep` error let the publish go ahead).
+
 ## [1.3.0] - 2026-12-01
 
 ### Added

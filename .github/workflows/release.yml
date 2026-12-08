@@ -60,12 +60,25 @@ jobs:
             echo "$BAD"
             exit 1
           fi
-          if grep -rEn \
-            'BEGIN [A-Z ]*PRIVATE KEY|apier_(live|test)_[A-Za-z0-9_-]{8,}|Bearer[[:space:]]+[A-Za-z0-9._+/=-]{20,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}' \
-            /tmp/unpack/ ; then
-            echo "ERROR: secret-shaped string in tarball"
+          # Same scan as the CI `tarball-audit` job (ci.yml): it adds the
+          # apr_[a-z]+_… shape Apier actually issues, lists only offending FILES
+          # (`-l`, so a real key never reaches the public job log), and fails
+          # CLOSED: only grep exit 1 with empty output passes.
+          set +e
+          HITS=$(grep -rEl \
+            'BEGIN [A-Z ]*PRIVATE KEY|apier_(live|test)_[A-Za-z0-9_-]{8,}|apr_[a-z]+_[A-Za-z0-9_-]{8,}|Bearer[[:space:]]+[A-Za-z0-9._+/=-]{20,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}' \
+            /tmp/unpack/ )
+          GREP_RC=$?
+          set -e
+          if [ "$GREP_RC" -eq 0 ]; then
+            echo "ERROR: secret-shaped string in tarball, in:"
+            echo "$HITS"
+            exit 1
+          elif [ "$GREP_RC" -ne 1 ] || [ -n "$HITS" ]; then
+            echo "ERROR: tarball audit could not run (grep exit $GREP_RC)"
             exit 1
           fi
+          echo "OK — tarball clean"
       - name: Upload audited tarball
         uses: actions/upload-artifact@v7
         with:
