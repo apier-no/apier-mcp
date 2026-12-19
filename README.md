@@ -2,11 +2,10 @@
 
 [![CI](https://github.com/apier-no/apier-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/apier-no/apier-mcp/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@apier-no/mcp)](https://www.npmjs.com/package/@apier-no/mcp)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/apier-no/apier-mcp/blob/main/LICENSE)
 [![Glama](https://glama.ai/mcp/servers/apier-no/apier-mcp/badges/score.svg)](https://glama.ai/mcp/servers/apier-no/apier-mcp)
-[![MCP status](https://mcpi.app/servers/apier/badge.svg)](https://mcpi.app/servers/apier)
 
-[Apier](https://apier.no) gives AI agents machine-verifiable Norwegian company authority. For a 9-digit organisasjonsnummer it returns company verification (registration status, bankruptcy and liquidation flags, VAT registration, registered roles such as daglig leder and the board) and the company's signing authority, signaturrett and prokura, as Brønnøysundregistrene (Brreg) hold it in Enhetsregisteret and Fullmakttjenesten. Each answer carries its source and retrieval time, and you can ask for a signed receipt. It is used in KYB flows where an agent onboards, pays or contracts with a Norwegian company.
+[Apier](https://apier.no) gives AI agents machine-verifiable Norwegian company authority. For a 9-digit organisasjonsnummer it returns company verification (registration status, bankruptcy and liquidation flags, VAT registration, registered roles such as daglig leder and the board) and the company's signing authority, signaturrett and prokura, as Brønnøysundregistrene (Brreg) hold it in Enhetsregisteret and Fullmakttjenesten. Each answer carries its source and retrieval time, and you can ask for a signed receipt. It is used in KYB flows where an agent onboards or contracts with a Norwegian company.
 
 Apier runs a hosted [MCP](https://modelcontextprotocol.io) (Model Context Protocol) server at `https://www.apier.no/api/mcp`, listed as `no.apier/mcp` in the official MCP registry. This repository is `@apier-no/mcp`, the npm proxy that connects stdio-only MCP clients to that hosted server. No tool logic runs locally. The registry metadata for `no.apier/mcp` is maintained upstream, next to the hosted server, so this repository carries no registry manifest.
 
@@ -60,7 +59,7 @@ Production receipts are detached JWS signatures that verify against `https://www
 
 ## Tools
 
-The hosted server publishes its tool list, with each tool's full description and `required_scope`, at the keyless discovery endpoint `GET https://www.apier.no/api/mcp` and through `tools/list`. The live tool list at https://www.apier.no/api/mcp is authoritative; new tools may appear before this README is updated. On 2026-12-01 `tools/list` returned the 24 tools below.
+The hosted server publishes its tool list, with each tool's full description and `required_scope`, at the keyless discovery endpoint `GET https://www.apier.no/api/mcp` and through `tools/list`. The live tool list at https://www.apier.no/api/mcp is authoritative; new tools may appear before this README is updated. On 2026-12-19 `tools/list` returned the 26 tools below.
 
 The first three groups follow the product areas on apier.no. What each tool costs is returned by `get_pricing` and shown on the [pricing page](https://www.apier.no/pricing).
 
@@ -70,6 +69,7 @@ The first three groups follow the product areas on apier.no. What each tool cost
 |---|---|---|
 | `search_companies` | `read:brreg` | Up to 10 candidates for a company name, each with its organisasjonsnummer. Call it first when you have a name and no number. |
 | `get_company_verification` | `read:brreg` | A status for one company from its registration status and visible signing authority (`pass`, `fail` or `unknown`). With mode `checks` it returns every check with its own status and source. |
+| `check_company_claims` | `read:brreg` | Each of 1 to 20 claims about one company (name, address, status, VAT registration, a role holder or a signing rule) compared with the register as `matches`, `differs` or `not_found`, with the registered value, source and time. There is no overall verdict. |
 
 ### Authority
 
@@ -83,6 +83,7 @@ The first three groups follow the product areas on apier.no. What each tool cost
 |---|---|---|
 | `get_company_evidence_pack` | `read:brreg` | One signed JSON record of what Apier observed about the company: the check bundle, archived changes, your receipts and anchor proofs. A record, not a verdict. |
 | `check_receipt` | `read:receipts` (keyless) | Seven separate findings for an Apier receipt: signature, signing key, environment, log inclusion, anchor, format version and recorded result. There is no overall verdict. |
+| `explain_receipt` | `read:receipts` (keyless) | A fixed-template explanation of one Apier receipt in bokmål or English, with the codes verbatim, the template version and the receipt hash. The signature is checked first; a failing receipt gets only the integrity message. |
 
 ### More tools
 
@@ -109,8 +110,6 @@ The first three groups follow the product areas on apier.no. What each tool cost
 | `list_sandbox_scenarios` | `read:brreg` | The sandbox scenarios for the mandate check (`POST /v1/mandate/verify`), each with the result the endpoint returns for it. |
 
 Tools marked keyless can be called without an API key. `redeem_issuance_token` needs no key either, but it takes the one-time issuance token as an argument. All other tool calls need a key with the listed scope, or a sandbox bearer where the tool has a sandbox mirror (see [Sandbox with a self-invented bearer](#sandbox-with-a-self-invented-bearer)).
-
-One more tool, `submit_vat_return`, is hidden: `tools/list` does not return it. It is a sandbox-only simulation and sends nothing to the government.
 
 ## Connect
 
@@ -271,7 +270,7 @@ For stdio-only clients, this package wraps [`mcp-remote`](https://github.com/pun
 
 On Windows, if a client reports `spawn npx ENOENT`, set `"command": "cmd"` and `"args": ["/c", "npx", "-y", "@apier-no/mcp"]`, with the same `env`.
 
-Config files for Claude Desktop, Cursor, VS Code and Zed are in [`examples/`](./examples).
+Config files for Claude Desktop, Cursor, VS Code and Zed are in [`examples/`](https://github.com/apier-no/apier-mcp/tree/main/examples).
 
 ### Configuration
 
@@ -287,7 +286,7 @@ There are three ways to call the tools. The handshake and `tools/list` never nee
 
 ### Keyless
 
-With no credential at all you can call these 8 tools: `get_public_obligations`, `get_public_deadlines`, `explain_compliance_error`, `get_exchange_rate`, `get_altinn_migration_guidance`, `get_pricing`, `check_receipt` and `redeem_issuance_token`. The last one takes the one-time issuance token as an argument instead of a key. A credential you do send is still checked, so an invalid key fails on these tools too. Keyless calls are limited to 100 an hour per IP address.
+With no credential at all you can call these 9 tools: `get_public_obligations`, `get_public_deadlines`, `explain_compliance_error`, `get_exchange_rate`, `get_altinn_migration_guidance`, `get_pricing`, `check_receipt`, `explain_receipt` and `redeem_issuance_token`. The last one takes the one-time issuance token as an argument instead of a key. A credential you do send is still checked, so an invalid key fails on these tools too. Keyless calls are limited to 100 an hour per IP address.
 
 ### Sandbox bearer
 
@@ -312,7 +311,7 @@ The proxy forwards whatever bearer you give it and never inspects the key's shap
 - **Direct HTTP to the sandbox mirror** under `/api/v1/sandbox/` on apier.no. It expects a self-invented bearer, `apier_sandbox_test_<suffix>` (any suffix of 1–64 characters from `A-Za-z0-9_-`). The server recognises the prefix and answers with fixtures. There is no signup and no key store behind it.
 - **The same sandbox bearer on the hosted MCP endpoint.** Send `Authorization: Bearer apier_sandbox_test_<suffix>` and the fixture-backed company tools are routed to the sandbox mirror, with `_meta.is_sandbox: true` on every result. Because this proxy forwards the bearer unchanged, setting `APIER_API_KEY` to such a value lets a stdio client rehearse those tools against fixtures.
 
-Under a sandbox bearer the hosted endpoint routes these tools to fixtures: `get_company_summary`, `get_company_context`, `get_company_obligations`, `get_company_deadlines`, `get_company_verification`, `get_company_authority`, `get_company_accounts`, `get_company_evidence_pack`, `get_company_history`, `explain_compliance_error` and `list_sandbox_scenarios`. Six keyed tools have no sandbox mirror and answer `SANDBOX_TOOL_UNAVAILABLE`: `get_company_profile`, `search_companies`, `search`, `fetch`, `list_changes` and `get_credit_balance`. The other keyless tools run their normal keyless path, except `redeem_issuance_token`, which also answers `SANDBOX_TOOL_UNAVAILABLE`.
+Under a sandbox bearer the hosted endpoint routes these tools to fixtures: `get_company_summary`, `get_company_context`, `get_company_obligations`, `get_company_deadlines`, `get_company_verification`, `get_company_authority`, `get_company_accounts`, `get_company_evidence_pack`, `check_company_claims`, `get_company_history`, `explain_compliance_error` and `list_sandbox_scenarios`. Six keyed tools have no sandbox mirror and answer `SANDBOX_TOOL_UNAVAILABLE`: `get_company_profile`, `search_companies`, `search`, `fetch`, `list_changes` and `get_credit_balance`. The other keyless tools, `explain_receipt` included, run their normal keyless path, except `redeem_issuance_token`, which also answers `SANDBOX_TOOL_UNAVAILABLE`.
 
 List the sandbox test data (no auth):
 
@@ -359,11 +358,11 @@ A real API key is `apr_<tier>_…` and comes from signup via https://www.apier.n
 ## Security
 
 - `APIER_API_KEY` is read by the parent process and **scrubbed from the spawned child's environment**, and stderr is passed through a redactor that strips `Bearer …`, bare `apr_<tier>_…` keys and `apr_issue_…` key-issuance tokens, the legacy `apier_(live|test)_…` shape, `ghp_…`, and `Authorization:` substrings.
-- **The key never appears in the child's command line.** The `--header` argument carries only the placeholder `Authorization:${APIER_MCP_AUTH_HEADER}`; the bearer value is passed out-of-band in that variable and expanded by `mcp-remote` at request time. Command lines are world-readable on Linux (`/proc/<pid>/cmdline`), process environments are not, so the key is not readable by other local users ([#33](https://github.com/apier-no/apier-mcp/issues/33), fixed in 1.2.0). An attacker already running as you can still read the environment; see [SECURITY.md](./SECURITY.md).
+- **The key never appears in the child's command line.** The `--header` argument carries only the placeholder `Authorization:${APIER_MCP_AUTH_HEADER}`; the bearer value is passed out-of-band in that variable and expanded by `mcp-remote` at request time. Command lines are world-readable on Linux (`/proc/<pid>/cmdline`), process environments are not, so the key is not readable by other local users ([#33](https://github.com/apier-no/apier-mcp/issues/33), fixed in 1.2.0). An attacker already running as you can still read the environment; see [SECURITY.md](https://github.com/apier-no/apier-mcp/blob/main/SECURITY.md).
 - Non-https endpoints are rejected before spawn; `mcp-remote` is exact-pinned and releases are published with npm provenance via GitHub Actions Trusted Publishing (OIDC).
 - Treat client config files (`claude_desktop_config.json`, `.cursor/mcp.json`, …) like `.env` files. Never commit them with a real key.
 
-Full threat model and disclosure policy: [SECURITY.md](./SECURITY.md).
+Full threat model and disclosure policy: [SECURITY.md](https://github.com/apier-no/apier-mcp/blob/main/SECURITY.md).
 
 ## Links
 
@@ -378,4 +377,4 @@ Full threat model and disclosure policy: [SECURITY.md](./SECURITY.md).
 
 ## License
 
-MIT. See [LICENSE](./LICENSE).
+MIT. See [LICENSE](https://github.com/apier-no/apier-mcp/blob/main/LICENSE).
