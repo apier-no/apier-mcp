@@ -5,9 +5,358 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/apier-no/apier-mcp/blob/main/LICENSE)
 [![Glama](https://glama.ai/mcp/servers/apier-no/apier-mcp/badges/score.svg)](https://glama.ai/mcp/servers/apier-no/apier-mcp)
 
-[Apier](https://apier.no) gives AI agents machine-verifiable Norwegian company authority. For a 9-digit organisasjonsnummer it returns company verification (registration status, bankruptcy and liquidation flags, VAT registration, registered roles such as daglig leder and the board) and the company's signing authority, signaturrett and prokura, as Brønnøysundregistrene (Brreg) hold it in Enhetsregisteret and Fullmakttjenesten. Each answer carries its source and retrieval time, and you can ask for a signed receipt. It is used in KYB flows where an agent onboards or contracts with a Norwegian company.
+Hosted MCP server for Norwegian company data from Brønnøysundregistrene (Brreg): registration status, signing rules in the register, filing obligations and deadlines.
 
 Apier runs a hosted [MCP](https://modelcontextprotocol.io) (Model Context Protocol) server at `https://www.apier.no/api/mcp`, listed as `no.apier/mcp` in the official MCP registry. This repository is `@apier-no/mcp`, the npm proxy that connects stdio-only MCP clients to that hosted server. No tool logic runs locally. The registry metadata for `no.apier/mcp` is maintained upstream, next to the hosted server, so this repository carries no registry manifest.
+
+## What you can ask
+
+The web version is https://www.apier.no/docs/mcp/examples, in bokmål at https://www.apier.no/no/mcp-eksempler.
+
+All data shown is a synthetic sandbox company.
+
+Each example is a question typed into an MCP client connected to
+`https://www.apier.no/api/mcp`, the tool call the agent made, and the part
+of the response that answers the question. The calls ran on 20 December
+2026 under a sandbox bearer, against Fjellberg Regnskap AS, org number
+`818000006`, one of the sandbox fixtures. Sandbox calls need no account and
+cost nothing, so you can run each one yourself (see [Sandbox and production](#sandbox-and-production)).
+
+In the responses, `…` marks fields that were cut. No value was changed.
+Every full response also carries `metadata` and `_meta`, with
+`_meta.is_sandbox: true` on a sandbox answer.
+
+### Signing rules in the register
+
+The question:
+
+```text
+What signing rules does the register hold for Fjellberg Regnskap AS, org 818000006?
+```
+
+The tool call:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "params": {
+    "name": "get_company_authority",
+    "arguments": { "org_number": "818000006" }
+  },
+  "id": 1
+}
+```
+
+The response, trimmed:
+
+```json
+{
+  "result": {
+    "org_number": "818000006",
+    "name": "Fjellberg Regnskap AS",
+    "classification": "joint",
+    "rule_facts": {
+      "signatur": {
+        "status": "read",
+        "rule_source": "code",
+        "codes": ["R0008"],
+        "text": "Daglig leder og styrets leder i fellesskap",
+        "combinations": [{"kind":"seats","seats":[["DAGL"],["LEDE"]]}],
+        …
+      },
+      "prokura": {
+        "status": "read",
+        "rule_source": "named",
+        "text": "Prokura",
+        …
+      }
+    },
+    …
+  },
+  "justification": {
+    "source_data": ["brreg","fullmakttjenesten","sandbox_synthetic_fixture"],
+    …
+  },
+  …
+}
+```
+
+`get_company_authority` returns the register's coded signing rules for the
+company. Here the signing rule is the standard code `R0008`, "Daglig leder
+og styrets leder i fellesskap": the general manager (`DAGL`) and the chair
+of the board (`LEDE`) sign together. Prokura is registered as well.
+`classification: "joint"` is a convenience classification of the same rule.
+
+#### What the response does not show
+
+It identifies no one. The full response names the role holders as the
+register lists them (cut here), and nothing in it checks that a person in a
+conversation is one of them.
+
+This rule is a standard code (`rule_source: "code"`). When the register
+holds the rule as free text that Brreg did not standardise, the response
+does not read it. On the sandbox's free-text fixture, `classification` is
+`unknown`, and `rule_facts.signatur` has `rule_source: "unparsed"`, the
+reason code `SIGNATURE_RULE_UNPARSED`, no combinations and no text. A person
+then has to read the clause in the register
+([data quality](https://www.apier.no/data-quality)).
+
+### Registration and status
+
+The question:
+
+```text
+Is Fjellberg Regnskap AS, org 818000006, registered and active?
+```
+
+The tool call:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "params": {
+    "name": "get_company_verification",
+    "arguments": { "org_number": "818000006" }
+  },
+  "id": 1
+}
+```
+
+The response, trimmed:
+
+```json
+{
+  "result": {
+    "org_number": "818000006",
+    "name": "Fjellberg Regnskap AS",
+    "entity_type": "AS",
+    "verification_status": "pass",
+    "signals": {"is_active":true,"not_bankrupt":true,"not_under_dissolution":true,"not_forcibly_dissolved":true,"has_signing_authority_defined":true,"has_filed_annual_accounts":true,"mva_registered":true},
+    "fail_reason": null,
+    "last_accounts_year": 2024,
+    …
+  },
+  "justification": {
+    "source_data": ["brreg","sandbox_synthetic_fixture"],
+    …
+  },
+  …
+}
+```
+
+Yes. In the register record Apier read, the company is active
+(`is_active: true`) and none of the bankruptcy, dissolution or forced
+dissolution flags is set. It is also VAT registered and has annual
+accounts for 2024.
+
+`verification_status: "pass"` rests on two facts: the company is actively
+registered, and it has a registered signing authority, prokura or owner
+(`has_signing_authority_defined`). When Apier cannot establish them, the
+status is `unknown`.
+
+#### What the response does not show
+
+The response is the register as it stood when Apier read it
+(`verification_timestamp`, cut here). A change after that read is not in
+it. It checks a company, not a person: it does not say who you are dealing
+with, and it holds no ownership data.
+
+### Filings and deadlines
+
+The question:
+
+```text
+What must Fjellberg Regnskap AS, org 818000006, file, and when?
+```
+
+The tool calls, one after the other:
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "params": {
+    "name": "get_company_obligations",
+    "arguments": { "org_number": "818000006" }
+  },
+  "id": 1
+}
+```
+
+```json
+{
+  "jsonrpc": "2.0",
+  "method": "tools/call",
+  "params": {
+    "name": "get_company_deadlines",
+    "arguments": { "org_number": "818000006" }
+  },
+  "id": 1
+}
+```
+
+The responses, trimmed:
+
+```json
+{
+  "result": {
+    "org_number": "818000006",
+    "obligations": [
+      {
+        "rule_id": "MVA_FILING_BIMONTHLY",
+        "obligation_name": "MVA-melding (terminer)",
+        "evaluation_result": "applicable",
+        …
+      },
+      {
+        "rule_id": "A_MELDING_MONTHLY",
+        "obligation_name": "A-melding (månedlig)",
+        "evaluation_result": "applicable",
+        …
+      },
+      {
+        "rule_id": "SKATTEMELDING_AS",
+        "obligation_name": "Skattemelding for aksjeselskap mv.",
+        "evaluation_result": "applicable",
+        …
+      },
+      {
+        "rule_id": "AARSREGNSKAP",
+        "obligation_name": "Årsregnskap til Regnskapsregisteret",
+        "evaluation_result": "applicable",
+        …
+      }
+    ],
+    …
+  },
+  "justification": {
+    "source_data": ["rulebook","brreg","sandbox_synthetic_fixture"],
+    …
+  },
+  …
+}
+```
+
+```json
+{
+  "result": {
+    "deadlines": [
+      {
+        "obligation_name": "MVA-melding (terminer)",
+        "period_label": "2030-Termin-4",
+        "due_at": "2030-10-10T23:59:59+02:00",
+        "adjusted_for": "none",
+        "filing_status": "upcoming",
+        …
+      },
+      {
+        "obligation_name": "A-melding (månedlig)",
+        "period_label": "2030-05",
+        "due_at": "2030-06-05T23:59:59+02:00",
+        "adjusted_for": "none",
+        "filing_status": "upcoming",
+        …
+      },
+      {
+        "obligation_name": "Skattemelding for aksjeselskap mv.",
+        "period_label": "2030",
+        "due_at": "2030-05-31T23:59:59+02:00",
+        "adjusted_for": "none",
+        "filing_status": "upcoming",
+        …
+      },
+      {
+        "obligation_name": "Årsregnskap til Regnskapsregisteret",
+        "period_label": "2030",
+        "due_at": "2030-07-31T23:59:59+02:00",
+        "adjusted_for": "none",
+        "filing_status": "upcoming",
+        …
+      }
+    ],
+    …
+  },
+  "justification": {
+    "source_data": ["rulebook","brreg","sandbox_synthetic_fixture"],
+    …
+  },
+  …
+}
+```
+
+Four rules apply to this company (`evaluation_result: "applicable"`): the
+VAT return by term (MVA-melding), the monthly a-melding, the corporate tax
+return (skattemelding) and the annual accounts to Regnskapsregisteret.
+`get_company_deadlines` returned one due date for each, with its time zone.
+
+The sandbox dates are fixed dates of the fixture, all in 2030: the tax
+return on 31 May, the a-melding for May on 5 June, the annual accounts for
+2029 on 31 July and the VAT return for term 4 on 10 October.
+
+#### What the response does not show
+
+Neither response says whether anything has been filed.
+`filing_status` shows where the deadline stands against its date and is not
+a filing record: `filed` is not served for a real company today (some
+sandbox fixtures carry it), and `overdue` only means the due date has passed.
+
+The fixture is modelled with figures Apier does not read for a real
+company, such as turnover and the number of employees. For a real company,
+a rule that needs those figures comes back `insufficient_data` instead of a
+guess, so a real answer can hold fewer `applicable` rules
+([company obligations](https://www.apier.no/docs/guides/norwegian-company-obligations)). The
+sandbox does not filter the deadlines by `horizon_months`.
+
+Apier does not submit filings to government.
+
+## Set up
+
+Claude Code, added once at user scope so the key stays in your own Claude Code configuration and out of a repository's `.mcp.json`:
+
+```bash
+claude mcp add --scope user --transport http apier https://www.apier.no/api/mcp \
+  --header "Authorization: Bearer apr_free_<your_key_here>"
+```
+
+Cursor, in the global `~/.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "apier": {
+      "url": "https://www.apier.no/api/mcp",
+      "headers": { "Authorization": "Bearer ${env:APIER_API_KEY}" }
+    }
+  }
+}
+```
+
+Cursor fills `${env:APIER_API_KEY}` from your environment, so the file holds no key.
+
+Setup for Claude.ai, ChatGPT, Claude Desktop, VS Code and other clients is at https://www.apier.no/docs/mcp. [Connect](#connect) below has config blocks for VS Code, Windsurf, Zed and the npx proxy.
+
+## Sandbox and production
+
+With no account and no key you can connect and list the tools: `GET https://www.apier.no/api/mcp`, `initialize` and `tools/list` need no credential. Nine keyless tools answer with no credential too: `get_public_obligations`, `get_public_deadlines`, `explain_compliance_error`, `get_exchange_rate`, `get_altinn_migration_guidance`, `get_pricing`, `check_receipt`, `explain_receipt` and `redeem_issuance_token`, which takes a one-time issuance token as an argument. Keyless calls are limited to 100 an hour per IP address.
+
+To run the company tools without an account, send the sandbox bearer in place of a key. Pick a random suffix of 1 to 64 characters from `A-Za-z0-9_-` and keep it for the session:
+
+```text
+Authorization: Bearer apier_sandbox_test_<suffix>
+```
+
+Sandbox data is synthetic. Under the sandbox bearer these tools answer from fixtures, with `_meta.is_sandbox: true` on every result: `get_company_summary`, `get_company_context`, `get_company_obligations`, `get_company_deadlines`, `get_company_verification`, `get_company_authority`, `get_company_accounts`, `get_company_evidence_pack`, `check_company_claims`, `get_company_history`, `list_sandbox_scenarios` and `explain_compliance_error`. Use the fixture org numbers listed at `GET https://www.apier.no/api/v1/sandbox/fixtures`: the 818, 99966 and 99977 series and `999000002`. The other keyed tools answer `SANDBOX_TOOL_UNAVAILABLE`. No sandbox call reaches a government system, and sandbox calls are free.
+
+Real register data needs an Apier API key (`apr_free_`, `apr_starter_`, `apr_pro_` or `apr_ent_`) from [sign-up](https://www.apier.no/sign-up), or an OAuth sign-in from Claude.ai or ChatGPT. The company-data calls are metered from a prepaid balance, and `search_companies` is free. A call the balance cannot cover is refused with `INSUFFICIENT_CREDITS` and a `top_up_url`. Prices are at https://www.apier.no/pricing and in the keyless `get_pricing` tool.
+
+## Learn more
+
+- MCP examples, in English and bokmål: https://www.apier.no/docs/mcp/examples
+- Client setup, authentication and the tool reference: https://www.apier.no/docs/mcp
+- The evidence lifecycle guide: https://www.apier.no/docs/guides/evidence-lifecycle
+- How signing authority, subunits, org numbers and registration states work in the Brønnøysund registers: https://github.com/apier-no/norwegian-company-authority
 
 ## Try it in 30 seconds (no key)
 
