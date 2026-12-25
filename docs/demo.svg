@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440" width="800" height="440" role="img" aria-labelledby="t d">
+  <title id="t">Apier MCP server demo with sandbox data</title>
+  <desc id="d">A user asks which signing rules the register holds for Fjellberg Regnskap AS, a synthetic sandbox company. The agent calls get_company_authority with org number 818000006. The answer is code R0008, Daglig leder og styrets leder i fellesskap: the general manager and the chair of the board sign together.</desc>
+  <!-- The static drawing is the finished last frame. The animation only hides parts of it earlier in the loop. -->
+  <style>
+    text { font-family: system-ui, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 18px; fill: #e6edf3; }
+    .mono { font-family: ui-monospace, Consolas, Menlo, monospace; }
+    .q { font-size: 20px; }
+    .dim { font-size: 16px; fill: #9da7b3; }
+    .label { font-size: 16px; fill: #f2cc60; }
+    .tool { font-size: 20px; fill: #79c0ff; }
+    .code { font-size: 20px; fill: #7ee787; }
+    .rule { font-size: 22px; font-weight: 600; }
+    .cover { fill: #0d1117; transform: scaleX(0); transform-origin: 564px 0; }
+    .caret { fill: #e6edf3; opacity: 0; }
+    @media (prefers-reduced-motion: no-preference) {
+      .cover, .caret, #question, #call, #answer { animation-duration: 10s; animation-iteration-count: infinite; animation-timing-function: linear; }
+      #cover1 { animation-name: cover1; }
+      #cover2 { animation-name: cover2; }
+      #caret1 { animation-name: caret1; }
+      #caret2 { animation-name: caret2; }
+      #question { animation-name: question; }
+      #call { animation-name: call; }
+      #answer { animation-name: answer; }
+    }
+    @keyframes cover1 {
+      0% { transform: scaleX(1); }
+      2% { transform: scaleX(1); animation-timing-function: steps(41, end); }
+      14%, 100% { transform: scaleX(0); }
+    }
+    @keyframes cover2 {
+      0% { transform: scaleX(1); }
+      14% { transform: scaleX(1); animation-timing-function: steps(41, end); }
+      26%, 100% { transform: scaleX(0); }
+    }
+    @keyframes caret1 {
+      0% { opacity: 1; transform: translateX(0); }
+      2% { opacity: 1; transform: translateX(0); animation-timing-function: steps(41, end); }
+      14% { opacity: 1; transform: translateX(492px); }
+      14.01%, 100% { opacity: 0; transform: translateX(492px); }
+    }
+    @keyframes caret2 {
+      0%, 13.99% { opacity: 0; transform: translateX(0); }
+      14% { opacity: 1; transform: translateX(0); animation-timing-function: steps(41, end); }
+      26%, 30% { opacity: 1; transform: translateX(492px); }
+      30.01%, 100% { opacity: 0; transform: translateX(492px); }
+    }
+    @keyframes question { 0%, 98% { opacity: 1; } 100% { opacity: 0; } }
+    @keyframes call { 0%, 31% { opacity: 0; } 34%, 98% { opacity: 1; } 100% { opacity: 0; } }
+    @keyframes answer { 0%, 44% { opacity: 0; } 47%, 98% { opacity: 1; } 100% { opacity: 0; } }
+  </style>
+  <rect x="1" y="1" width="798" height="438" rx="12" fill="#0d1117" stroke="#30363d" stroke-width="2"/>
+  <text class="dim" x="32" y="40">Apier MCP server</text>
+  <rect x="500" y="18" width="268" height="34" rx="17" fill="none" stroke="#f2cc60"/>
+  <text class="label" x="634" y="40.5" text-anchor="middle" textLength="236" lengthAdjust="spacingAndGlyphs">Sandbox data, synthetic company</text>
+  <path d="M1 68H799" stroke="#30363d"/>
+
+  <g id="question">
+    <text class="mono code" x="32" y="108">&gt;</text>
+    <text class="mono q" x="60" y="108" textLength="492" lengthAdjust="spacingAndGlyphs">What signing rules does the register hold</text>
+    <text class="mono q" x="60" y="138" textLength="492" lengthAdjust="spacingAndGlyphs">for Fjellberg Regnskap AS, org 818000006?</text>
+    <rect id="cover1" class="cover" x="60" y="88" width="504" height="28"/>
+    <rect id="cover2" class="cover" x="60" y="118" width="504" height="28"/>
+    <rect id="caret1" class="caret" x="61" y="91" width="10" height="22"/>
+    <rect id="caret2" class="caret" x="61" y="121" width="10" height="22"/>
+  </g>
+
+  <g id="call">
+    <rect x="32" y="164" width="736" height="82" rx="8" fill="#161b22" stroke="#30363d"/>
+    <text class="dim" x="52" y="194">Tool call</text>
+    <text class="mono tool" x="52" y="226" textLength="252" lengthAdjust="spacingAndGlyphs">get_company_authority</text>
+    <text class="mono" x="340" y="226" textLength="238" lengthAdjust="spacingAndGlyphs">org_number: 818000006</text>
+  </g>
+
+  <g id="answer">
+    <rect x="32" y="262" width="736" height="152" rx="8" fill="#161b22" stroke="#7ee787"/>
+    <text class="dim" x="52" y="294">Answer</text>
+    <text class="mono code" x="52" y="328" textLength="60" lengthAdjust="spacingAndGlyphs">R0008</text>
+    <text class="mono" x="140" y="328" textLength="238" lengthAdjust="spacingAndGlyphs">classification: joint</text>
+    <text class="rule" x="52" y="363" xml:lang="nb">Daglig leder og styrets leder i fellesskap</text>
+    <text x="52" y="395">In English: the general manager and the chair of the board sign together.</text>
+  </g>
+</svg>

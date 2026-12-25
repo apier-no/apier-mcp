@@ -6,6 +6,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- README: a quick start that needs no key or account, and an animated demo picture (`docs/demo.svg`), stand directly under the intro. They replace the section "Try it in 30 seconds (no key)"; its sample response and rate limit are now under "Sandbox with a self-invented bearer".
+
 ## [1.3.1] - 2026-12-08
 
 ### Changed

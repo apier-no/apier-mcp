@@ -7,6 +7,30 @@
 
 Hosted MCP server for Norwegian company data from Brønnøysundregistrene (Brreg): registration status, signing rules in the register, filing obligations and deadlines.
 
+![Animated demo with sandbox data. A user asks which signing rules the register holds for Fjellberg Regnskap AS, a synthetic sandbox company. The agent calls get_company_authority and gets code R0008, "Daglig leder og styrets leder i fellesskap".](https://raw.githubusercontent.com/apier-no/apier-mcp/main/docs/demo.svg)
+
+## Quick start (no key, no account)
+
+1. Connect, here with Claude Code:
+
+   ```bash
+   claude mcp add --scope user --transport http apier-sandbox https://www.apier.no/api/mcp --header "Authorization: Bearer apier_sandbox_test_$RANDOM"
+   ```
+
+   `$RANDOM` works in bash and zsh; in PowerShell and other shells, type 1 to 64 letters or digits of your own in its place.
+
+2. Ask: "What signing rules does the register hold for Fjellberg Regnskap AS, org 818000006?"
+
+3. Get the rule (sandbox data, synthetic company): code `R0008`, "Daglig leder og styrets leder i fellesskap". In English: the general manager and the chair of the board sign together.
+
+Without an MCP client, ask the public sandbox about its test company with curl:
+
+```bash
+curl -s https://www.apier.no/api/v1/sandbox/public/company/999999999/authority
+```
+
+[Connect](#connect) covers other clients. Real register data needs a key: see [Sandbox and production](#sandbox-and-production).
+
 Apier runs a hosted [MCP](https://modelcontextprotocol.io) (Model Context Protocol) server at `https://www.apier.no/api/mcp`, listed as `no.apier/mcp` in the official MCP registry. This repository is `@apier-no/mcp`, the npm proxy that connects stdio-only MCP clients to that hosted server. No tool logic runs locally. The registry metadata for `no.apier/mcp` is maintained upstream, next to the hosted server, so this repository carries no registry manifest.
 
 ## What you can ask
@@ -358,43 +382,6 @@ Real register data needs an Apier API key (`apr_free_`, `apr_starter_`, `apr_pro
 - The evidence lifecycle guide: https://www.apier.no/docs/guides/evidence-lifecycle
 - How signing authority, subunits, org numbers and registration states work in the Brønnøysund registers: https://github.com/apier-no/norwegian-company-authority
 
-## Try it in 30 seconds (no key)
-
-The public sandbox answers for the test company `999999999` without a key or an account:
-
-```bash
-curl -s https://www.apier.no/api/v1/sandbox/public/company/999999999/authority
-```
-
-Response from 2026-11-25, trimmed (other fields omitted):
-
-```json
-{
-  "success": true,
-  "data": {
-    "org_number": "999999999",
-    "name": "Apier Public Sandbox AS",
-    "entity_type": "AS",
-    "classification": "sole",
-    "summary": "Én rolle kan signere alene for selskapet.",
-    "combinations": [
-      {
-        "kombinasjons_id": "SANDBOX-KOMB-DAGL-ALENE",
-        "description": "Daglig leder signerer alene.",
-        "role_codes": ["DAGL"]
-      }
-    ],
-    "signaturrett_holders": [{ "role": "DAGL", "name": "Ola Nordmann" }],
-    "prokura_holders": [],
-    "source": "brreg.fullmakt",
-    "rule_set": "no.brreg.signatur.v1"
-  },
-  "_meta": { "is_sandbox": true, "source": "apier.no" }
-}
-```
-
-Sandbox data is fictional. The public sandbox allows 100 requests per hour per IP address. More fixture companies are available with a self-invented bearer; see [Sandbox with a self-invented bearer](#sandbox-with-a-self-invented-bearer).
-
 ## How it fits together
 
 ```mermaid
@@ -655,7 +642,7 @@ The live price list is the `get_pricing` tool (keyless) and https://www.apier.no
 
 ## Sandbox with a self-invented bearer
 
-The proxy forwards whatever bearer you give it and never inspects the key's shape. Without a real key there are two sandbox paths beyond the public one above. Both are served from synthetic fixtures and never from a government register.
+The proxy forwards whatever bearer you give it and never inspects the key's shape. Without a real key there are two sandbox paths beyond the public one in the [quick start](#quick-start-no-key-no-account). Both are served from synthetic fixtures and never from a government register.
 
 - **Direct HTTP to the sandbox mirror** under `/api/v1/sandbox/` on apier.no. It expects a self-invented bearer, `apier_sandbox_test_<suffix>` (any suffix of 1–64 characters from `A-Za-z0-9_-`). The server recognises the prefix and answers with fixtures. There is no signup and no key store behind it.
 - **The same sandbox bearer on the hosted MCP endpoint.** Send `Authorization: Bearer apier_sandbox_test_<suffix>` and the fixture-backed company tools are routed to the sandbox mirror, with `_meta.is_sandbox: true` on every result. Because this proxy forwards the bearer unchanged, setting `APIER_API_KEY` to such a value lets a stdio client rehearse those tools against fixtures.
@@ -692,6 +679,33 @@ Trimmed response (`…` marks omitted fields):
   "verification_status":"fail",
   "signals":{"is_active":false,"not_bankrupt":false, …},
   "summary":"Selskapet er ikke aktivt registrert i Enhetsregisteret.", …}}
+```
+
+The public sandbox answers for the test company `999999999` without a key or an account, and allows 100 requests per hour per IP address. Response to the quick start's curl command from 2026-11-25, trimmed (other fields omitted):
+
+```json
+{
+  "success": true,
+  "data": {
+    "org_number": "999999999",
+    "name": "Apier Public Sandbox AS",
+    "entity_type": "AS",
+    "classification": "sole",
+    "summary": "Én rolle kan signere alene for selskapet.",
+    "combinations": [
+      {
+        "kombinasjons_id": "SANDBOX-KOMB-DAGL-ALENE",
+        "description": "Daglig leder signerer alene.",
+        "role_codes": ["DAGL"]
+      }
+    ],
+    "signaturrett_holders": [{ "role": "DAGL", "name": "Ola Nordmann" }],
+    "prokura_holders": [],
+    "source": "brreg.fullmakt",
+    "rule_set": "no.brreg.signatur.v1"
+  },
+  "_meta": { "is_sandbox": true, "source": "apier.no" }
+}
 ```
 
 A real API key is `apr_<tier>_…` and comes from signup via https://www.apier.no/docs/authentication. The `apier_sandbox_test_` bearer is self-generated and needs no signup.
