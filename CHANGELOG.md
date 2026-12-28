@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - README: a quick start that needs no key or account, and an animated demo picture (`docs/demo.svg`), stand directly under the intro. They replace the section "Try it in 30 seconds (no key)"; its sample response and rate limit are now under "Sandbox with a self-invented bearer".
+- README tool list synced with the live `tools/list` read on 2026-12-28: 27 tools, adding `check_role_combination`.
 
 ## [1.3.1] - 2026-12-08
 
