@@ -371,7 +371,7 @@ To run the company tools without an account, send the sandbox bearer in place of
 Authorization: Bearer apier_sandbox_test_<suffix>
 ```
 
-Sandbox data is synthetic. Under the sandbox bearer these tools answer from fixtures, with `_meta.is_sandbox: true` on every result: `get_company_summary`, `get_company_context`, `get_company_obligations`, `get_company_deadlines`, `get_company_verification`, `get_company_authority`, `get_company_accounts`, `get_company_evidence_pack`, `check_company_claims`, `get_company_history`, `list_sandbox_scenarios` and `explain_compliance_error`. Use the fixture org numbers listed at `GET https://www.apier.no/api/v1/sandbox/fixtures`: the 818, 99966 and 99977 series and `999000002`. The other keyed tools answer `SANDBOX_TOOL_UNAVAILABLE`. No sandbox call reaches a government system, and sandbox calls are free.
+Sandbox data is synthetic. Under the sandbox bearer these tools answer from fixtures, with `_meta.is_sandbox: true` on every result: `get_company_summary`, `get_company_context`, `get_company_obligations`, `get_company_deadlines`, `get_company_verification`, `get_company_authority`, `check_role_combination`, `get_company_accounts`, `get_company_evidence_pack`, `check_company_claims`, `get_company_history`, `list_sandbox_scenarios` and `explain_compliance_error`. `check_role_combination` answers only for its scenario companies; any other number is `COMPANY_NOT_FOUND`. Use the fixture org numbers listed at `GET https://www.apier.no/api/v1/sandbox/fixtures`: the 818, 99966 and 99977 series and `999000002`. The other keyed tools answer `SANDBOX_TOOL_UNAVAILABLE`. No sandbox call reaches a government system, and sandbox calls are free.
 
 Real register data needs an Apier API key (`apr_free_`, `apr_starter_`, `apr_pro_` or `apr_ent_`) from [sign-up](https://www.apier.no/sign-up), or an OAuth sign-in from Claude.ai or ChatGPT. The company-data calls are metered from a prepaid balance, and `search_companies` is free. A call the balance cannot cover is refused with `INSUFFICIENT_CREDITS` and a `top_up_url`. Prices are at https://www.apier.no/pricing and in the keyless `get_pricing` tool.
 
@@ -395,7 +395,7 @@ Production receipts are detached JWS signatures that verify against `https://www
 
 ## Tools
 
-The hosted server publishes its tool list, with each tool's full description and `required_scope`, at the keyless discovery endpoint `GET https://www.apier.no/api/mcp` and through `tools/list`. The live tool list at https://www.apier.no/api/mcp is authoritative; new tools may appear before this README is updated. On 2026-12-19 `tools/list` returned the 26 tools below.
+The hosted server publishes its tool list, with each tool's full description and `required_scope`, at the keyless discovery endpoint `GET https://www.apier.no/api/mcp` and through `tools/list`. The live tool list at https://www.apier.no/api/mcp is authoritative; new tools may appear before this README is updated. On 2026-12-28 `tools/list` returned the 27 tools below.
 
 The first three groups follow the product areas on apier.no. What each tool costs is returned by `get_pricing` and shown on the [pricing page](https://www.apier.no/pricing).
 
@@ -412,6 +412,7 @@ The first three groups follow the product areas on apier.no. What each tool cost
 | Tool | Scope | What it returns |
 |---|---|---|
 | `get_company_authority` | `read:brreg` | The register's coded signing rules for the company, signaturrett and prokura, uninterpreted. |
+| `check_role_combination` | `read:brreg` | Whether a set of Brønnøysund role codes, no names, matches a signing combination registered for the company: `match`, `does_not_match`, `inconclusive` or `review_required`, with the matched `kombinasjons_id`. It never says that anyone may sign. |
 
 ### Proof
 
@@ -647,7 +648,7 @@ The proxy forwards whatever bearer you give it and never inspects the key's shap
 - **Direct HTTP to the sandbox mirror** under `/api/v1/sandbox/` on apier.no. It expects a self-invented bearer, `apier_sandbox_test_<suffix>` (any suffix of 1–64 characters from `A-Za-z0-9_-`). The server recognises the prefix and answers with fixtures. There is no signup and no key store behind it.
 - **The same sandbox bearer on the hosted MCP endpoint.** Send `Authorization: Bearer apier_sandbox_test_<suffix>` and the fixture-backed company tools are routed to the sandbox mirror, with `_meta.is_sandbox: true` on every result. Because this proxy forwards the bearer unchanged, setting `APIER_API_KEY` to such a value lets a stdio client rehearse those tools against fixtures.
 
-Under a sandbox bearer the hosted endpoint routes these tools to fixtures: `get_company_summary`, `get_company_context`, `get_company_obligations`, `get_company_deadlines`, `get_company_verification`, `get_company_authority`, `get_company_accounts`, `get_company_evidence_pack`, `check_company_claims`, `get_company_history`, `explain_compliance_error` and `list_sandbox_scenarios`. Six keyed tools have no sandbox mirror and answer `SANDBOX_TOOL_UNAVAILABLE`: `get_company_profile`, `search_companies`, `search`, `fetch`, `list_changes` and `get_credit_balance`. The other keyless tools, `explain_receipt` included, run their normal keyless path, except `redeem_issuance_token`, which also answers `SANDBOX_TOOL_UNAVAILABLE`.
+Under a sandbox bearer the hosted endpoint routes these tools to fixtures: `get_company_summary`, `get_company_context`, `get_company_obligations`, `get_company_deadlines`, `get_company_verification`, `get_company_authority`, `check_role_combination`, `get_company_accounts`, `get_company_evidence_pack`, `check_company_claims`, `get_company_history`, `explain_compliance_error` and `list_sandbox_scenarios`. `check_role_combination` answers only for its scenario companies; any other number is `COMPANY_NOT_FOUND`. Six keyed tools have no sandbox mirror and answer `SANDBOX_TOOL_UNAVAILABLE`: `get_company_profile`, `search_companies`, `search`, `fetch`, `list_changes` and `get_credit_balance`. The other keyless tools, `explain_receipt` included, run their normal keyless path, except `redeem_issuance_token`, which also answers `SANDBOX_TOOL_UNAVAILABLE`.
 
 List the sandbox test data (no auth):
 
